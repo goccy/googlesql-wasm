@@ -512,7 +512,7 @@
   },
   "phases": {
     "gen-proto": {
-      "completed_at": "2026-06-05T08:30:59Z",
+      "completed_at": "2026-12-09T02:56:24Z",
       "upstream_commit": "7a2dc7f58effd544ad61527605dbbe96685835e4",
       "output_files": [
         "proto/googlesql.proto",
@@ -522,7 +522,7 @@
       ]
     },
     "parse-headers": {
-      "completed_at": "2026-05-08T05:50:36Z",
+      "completed_at": "2026-12-09T02:56:21Z",
       "upstream_commit": "7a2dc7f58effd544ad61527605dbbe96685835e4",
       "output_files": [
         "api-spec.json"
