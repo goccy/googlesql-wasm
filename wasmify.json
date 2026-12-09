@@ -2,7 +2,7 @@
   "version": "1",
   "upstream": {
     "path": "./googlesql",
-    "commit": "36dd14aa0657ea299725504bc0f938732f58f380",
+    "commit": "7a2dc7f58effd544ad61527605dbbe96685835e4",
     "branch": "master"
   },
   "project": {
@@ -13,7 +13,7 @@
   },
   "build_system": {
     "type": "bazel",
-    "version": "7.6.1",
+    "version": "9.3.2",
     "files": [
       "MODULE.bazel",
       "BUILD"
@@ -149,7 +149,7 @@
     {
       "name": "bazel",
       "installed": true,
-      "version": "7.6.1"
+      "version": "9.3.2"
     },
     {
       "name": "git",
@@ -489,23 +489,23 @@
   "skip": {
     "files": [
       {
-        "path": "external/abseil-cpp~/absl/debugging/symbolize.cc",
+        "path": "external/abseil-cpp+/absl/debugging/symbolize.cc",
         "reason": "stack symbolization is host-platform-specific and not bridgeable to wasi"
       },
       {
-        "path": "external/abseil-cpp~/absl/debugging/stacktrace.cc",
+        "path": "external/abseil-cpp+/absl/debugging/stacktrace.cc",
         "reason": "stack unwind helpers depend on host arch (no wasm32 backend)"
       },
       {
-        "path": "external/abseil-cpp~/absl/base/internal/raw_logging.cc",
+        "path": "external/abseil-cpp+/absl/base/internal/raw_logging.cc",
         "reason": "uses platform-specific syscalls; logging is unused in the bridged API surface"
       },
       {
-        "path": "external/abseil-cpp~/absl/time/internal/cctz/src/time_zone_libc.cc",
+        "path": "external/abseil-cpp+/absl/time/internal/cctz/src/time_zone_libc.cc",
         "reason": "libc time-zone backend not present in wasi-libc"
       },
       {
-        "path": "external/abseil-cpp~/absl/log/internal/globals.cc",
+        "path": "external/abseil-cpp+/absl/log/internal/globals.cc",
         "reason": "uses platform-specific log infrastructure; bridged API surface does not log"
       }
     ]
@@ -513,7 +513,7 @@
   "phases": {
     "gen-proto": {
       "completed_at": "2026-06-05T08:30:59Z",
-      "upstream_commit": "36dd14aa0657ea299725504bc0f938732f58f380",
+      "upstream_commit": "7a2dc7f58effd544ad61527605dbbe96685835e4",
       "output_files": [
         "proto/googlesql.proto",
         "proto/wasmify/options.proto",
@@ -523,7 +523,7 @@
     },
     "parse-headers": {
       "completed_at": "2026-05-08T05:50:36Z",
-      "upstream_commit": "36dd14aa0657ea299725504bc0f938732f58f380",
+      "upstream_commit": "7a2dc7f58effd544ad61527605dbbe96685835e4",
       "output_files": [
         "api-spec.json"
       ]
