@@ -3,7 +3,7 @@
 # to pin a specific SHA or to point at a private registry — e.g.
 # `make wasm IMAGE=localhost:5001/wasmify:local` while iterating on a
 # wasmify branch before publishing to ghcr.
-IMAGE ?= ghcr.io/goccy/wasmify:v0.4.8
+IMAGE ?= ghcr.io/goccy/wasmify:v0.8.0
 
 # Resource limits for the container that runs the wasm-build pipeline.
 # googlesql's compile + link peak around ~6 GB RAM; bazel parallelism
@@ -35,12 +35,15 @@ WASM2GO_BUNDLE_GO_VER := 1.25.0
 # the runner-owned mount-back).
 # `buf generate --timeout 30m` matches build.yml: the wasm2go plugin
 # runs for several minutes, past buf's default 2-minute timeout.
+# The plugin only writes files, so the bundle of an earlier run is
+# removed first: a leftover package would end up in the tarball.
 WASMIFY_PIPELINE = \
 	wasmify build --non-interactive && \
 	wasmify generate-build && \
 	wasmify parse-headers && \
 	wasmify gen-proto && \
 	wasmify wasm-build --optimize --non-interactive && \
+	rm -rf $(WASM2GO_BUNDLE_DIR) && \
 	buf generate --timeout 30m && \
 	make bundle-gomod
 
