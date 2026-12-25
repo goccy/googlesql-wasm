@@ -314,6 +314,12 @@
     "SkipHeaders": [
       "googlesql/parser/textmapper_lexer_adapter.h"
     ],
+    "CustomBridgeSources": [
+      "deprecation.cc"
+    ],
+    "CustomBridgeHeaders": [
+      "deprecation.h"
+    ],
     "GoPackage": "github.com/goccy/go-googlesql;googlesql",
     "Wasm2GoImportPath": "github.com/goccy/googlesqlwasm2go",
     "ExportFunctions": [
@@ -344,7 +350,9 @@
       "googlesql::ForwardInputSchemaToOutputSchemaTVF",
       "googlesql::SQLTableValuedFunction",
       "googlesql::TemplatedSQLTVF",
-      "googlesql::InsertSimpleTableValuedFunction"
+      "googlesql::InsertSimpleTableValuedFunction",
+      "googlesql_wasm::GetDeprecationWarnings",
+      "googlesql_wasm::GetParserDeprecationWarnings"
     ],
     "ExportEnumPrefixes": [
       "googlesql::Resolved",
