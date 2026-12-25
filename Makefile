@@ -33,8 +33,9 @@ WASM2GO_BUNDLE_GO_VER := 1.25.0
 # so the file's owner matches the rest of the generated tree (the
 # container writes as root; a host-side write would hit EACCES on
 # the runner-owned mount-back).
-# `buf generate --timeout 30m` matches build.yml: the wasm2go plugin
-# runs for several minutes, past buf's default 2-minute timeout.
+# `buf generate --timeout 60m` matches build.yml: the wasm2go plugin
+# runs for 13 minutes on a fast machine and longer on a CI runner, past
+# buf's default 2-minute timeout.
 # The plugin only writes files, so the bundle of an earlier run is
 # removed first: a leftover package would end up in the tarball.
 WASMIFY_PIPELINE = \
@@ -44,7 +45,7 @@ WASMIFY_PIPELINE = \
 	wasmify gen-proto && \
 	wasmify wasm-build --optimize --non-interactive && \
 	rm -rf $(WASM2GO_BUNDLE_DIR) && \
-	buf generate --timeout 30m && \
+	buf generate --timeout 60m && \
 	make bundle-gomod
 
 .PHONY: all wasm wasm-host wasm-clean bundle-gomod image-pull help
