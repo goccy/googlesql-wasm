@@ -58,7 +58,7 @@ env:
   # toolchain image; the cache image inherits this base layer via
   # `docker commit`, so a wasmify upgrade naturally rolls forward to
   # the next cache-image push.
-  WASMIFY_IMAGE: ghcr.io/goccy/wasmify:v0.4.8
+  WASMIFY_IMAGE: ghcr.io/goccy/wasmify:v0.8.0
   CACHE_IMAGE: ghcr.io/${{ github.repository_owner }}/googlesql-wasm-cache
 
 jobs:
@@ -74,9 +74,7 @@ jobs:
         # swap-storage stays `false`: protoc-gen-wasmify-go's wasm2go
         # flavor processes a 40k-function / 3.2M-SSA-instruction wasm
         # and was SIGKILL'd by the OOM killer during code emission
-        # when swap was stripped. Keeping the ~4 GB swap file gives
-        # the plugin enough headroom on a 16 GB runner; the disk
-        # we don't reclaim from swap is comfortably within budget.
+        # when swap was stripped. The next step adds more on top.
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
@@ -86,6 +84,19 @@ jobs:
           large-packages: false
           docker-images: false
           swap-storage: false
+
+      - name: Add swap for the wasm2go transpile
+        # Transpiling googlesql 2026.12.1 peaks at about 17 GB, more than
+        # the runner's 16 GB of memory and its own swap can hold next to
+        # the Go compiler the plugin runs.
+        run: |
+          sudo fallocate -l 16G /swapfile-transpile
+          sudo chmod 600 /swapfile-transpile
+          sudo mkswap /swapfile-transpile
+          sudo swapon /swapfile-transpile
+          swapon --show
+          free -h
+          df -h /
 
       - uses: actions/checkout@v4
         with:
@@ -180,11 +191,15 @@ jobs:
         # host directly — `upload-artifact` and "Stage release" pick
         # them up without a separate `docker cp` out.
         #
-        # `buf generate --timeout 30m` overrides buf's default 2-minute
+        # `buf generate --timeout 60m` overrides buf's default 2-minute
         # plugin timeout. The wasm2go flavor of protoc-gen-wasmify-go
-        # SSA-lowers 40k+ functions out of a 24 MB wasm and routinely
-        # spends several minutes on the pass; the default would kill
-        # it with `context deadline exceeded`.
+        # SSA-lowers 47k functions and compiles the result for two
+        # architectures, which takes 13 minutes on a fast machine and
+        # longer on a runner; the default would kill it with `context deadline exceeded`.
+        #
+        # The plugin only writes files, so a bundle restored from the
+        # cache image is removed first: a leftover package would end up
+        # in the tarball.
         run: |
           docker run -d --name wasmify-build \
             -v "$PWD:/work" -w /work \
@@ -197,7 +212,8 @@ jobs:
             wasmify parse-headers
             wasmify gen-proto
             wasmify wasm-build --optimize --non-interactive
-            buf generate --timeout 30m
+            rm -rf build/wasm2go/internal/wasm2go
+            buf generate --timeout 60m
             make bundle-gomod
           '
 
@@ -277,12 +293,10 @@ jobs:
         #     bundle, a self-contained Go module after the bundle-gomod
         #     step above (go.mod + alias.go + wasm2go.go + per-chunk
         #     amd64.s / arm64.s + data.bin), with a sha256sum-format
-        #     manifest. The manifest doubles as a downloadable asset
-        #     AND as the input to attest-build-provenance's
-        #     `subject-checksums`, which records every file's digest
-        #     as an individual attestation subject — so post-extraction
-        #     users can run `gh attestation verify` on any single file
-        #     without custom tooling.
+        #     manifest. The manifest is a downloadable asset and is
+        #     itself attested, so an extracted file is verified by
+        #     verifying the manifest and comparing the file's digest
+        #     with its entry.
         #
         # Both bridges are renamed at stage time so the release-asset
         # filename advertises which runtime each file targets. The
@@ -310,23 +324,18 @@ jobs:
         # when the repo is public — the attestations API rejects
         # writes from user-owned private repos. PR runs validate the
         # pipeline but do not produce signed releases.
+        #
+        # The bundle's files are covered by the sha256 manifest instead
+        # of being subjects themselves: an attestation takes at most
+        # 1024 subjects, and the bundle has more files.
         if: github.event_name == 'push' && github.event.repository.visibility == 'public'
         with:
           subject-path: |
             release/googlesql.wasm
             release/googlesql_wazero.go
             release/googlesql_wasm2go.go
-
-      - uses: actions/attest-build-provenance@v2
-        # wasm2go bundle: one attestation whose subjects are the per-file
-        # digests listed in the sha256 manifest. `gh attestation verify`
-        # matches by digest, so any file extracted from
-        # googlesql_wasm2go.tar.gz verifies against this attestation
-        # individually — the tarball wrapper itself does not need to be
-        # the subject.
-        if: github.event_name == 'push' && github.event.repository.visibility == 'public'
-        with:
-          subject-checksums: release/googlesql_wasm2go.sha256
+            release/googlesql_wasm2go.tar.gz
+            release/googlesql_wasm2go.sha256
 
   release:
     needs: build
@@ -354,9 +363,8 @@ jobs:
           #                                       amd64.s / arm64.s +
           #                                       data.bin).
           #   * googlesql_wasm2go.sha256        — sha256sum-format manifest
-          #                                       for the tarball contents;
-          #                                       doubles as the attestation
-          #                                       subject checksum file.
+          #                                       for the tarball contents,
+          #                                       itself attested.
           # When a new language plugin is added, append its bridge file(s).
           files: |
             release/googlesql.wasm

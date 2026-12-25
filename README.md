@@ -45,6 +45,18 @@ make wasm-clean           # drop regenerated outputs, keep committed inputs
 make wasm IMAGE=localhost:5001/wasmify:local
 ```
 
+To run the same pipeline directly on the host instead of in the
+container (no image pull, no emulation on Apple Silicon):
+
+```sh
+make wasm-host
+```
+
+It needs the `wasmify` CLI and `protoc-gen-wasmify-go` on `PATH`, built
+from the same wasmify version as the image, plus `bazel` (bazelisk),
+`buf`, `python3`, a JDK and `make`. wasmify installs wasi-sdk and
+binaryen under `~/.config/wasmify/bin` on first use.
+
 `make wasm` runs (under `docker run --rm -v $PWD:/work …`) the same
 six-step sequence as CI:
 

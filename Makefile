@@ -3,7 +3,7 @@
 # to pin a specific SHA or to point at a private registry — e.g.
 # `make wasm IMAGE=localhost:5001/wasmify:local` while iterating on a
 # wasmify branch before publishing to ghcr.
-IMAGE ?= ghcr.io/goccy/wasmify:v0.4.8
+IMAGE ?= ghcr.io/goccy/wasmify:v0.8.0
 
 # Resource limits for the container that runs the wasm-build pipeline.
 # googlesql's compile + link peak around ~6 GB RAM; bazel parallelism
@@ -33,16 +33,22 @@ WASM2GO_BUNDLE_GO_VER := 1.25.0
 # so the file's owner matches the rest of the generated tree (the
 # container writes as root; a host-side write would hit EACCES on
 # the runner-owned mount-back).
+# `buf generate --timeout 60m` matches build.yml: the wasm2go plugin
+# runs for 13 minutes on a fast machine and longer on a CI runner, past
+# buf's default 2-minute timeout.
+# The plugin only writes files, so the bundle of an earlier run is
+# removed first: a leftover package would end up in the tarball.
 WASMIFY_PIPELINE = \
 	wasmify build --non-interactive && \
 	wasmify generate-build && \
 	wasmify parse-headers && \
 	wasmify gen-proto && \
 	wasmify wasm-build --optimize --non-interactive && \
-	buf generate && \
+	rm -rf $(WASM2GO_BUNDLE_DIR) && \
+	buf generate --timeout 60m && \
 	make bundle-gomod
 
-.PHONY: all wasm wasm-clean bundle-gomod image-pull help
+.PHONY: all wasm wasm-host wasm-clean bundle-gomod image-pull help
 
 # Build googlesql.wasm + googlesql.go from a clean checkout, exactly
 # the way the CI workflow at .github/workflows/build.yml does. Outputs:
@@ -56,6 +62,18 @@ wasm:
 		--memory=$(MEMORY) --cpus=$(CPUS) \
 		$(IMAGE) \
 		bash -c '$(WASMIFY_PIPELINE)'
+
+# Same pipeline, run directly on the host instead of in the container.
+# Requirements, matching what the image ships:
+#   * the wasmify CLI and protoc-gen-wasmify-go on PATH, built from the
+#     SAME wasmify version as $(IMAGE):
+#       go install github.com/goccy/wasmify/cmd/wasmify@vX.Y.Z
+#       go install github.com/goccy/wasmify/protoc-plugins/protoc-gen-wasmify-go@vX.Y.Z
+#   * bazelisk (as `bazel`), buf, python3, a JDK and make on PATH
+#   * wasi-sdk and binaryen: wasmify installs them under
+#     ~/.config/wasmify/bin on first use if they are missing.
+wasm-host:
+	WASMIFY_NON_INTERACTIVE=1 bash -c '$(WASMIFY_PIPELINE)'
 
 # Write go.mod into the wasm2go bundle so the released tarball is a
 # self-contained Go module. Parses bridge.Wasm2GoImportPath out of
@@ -96,6 +114,7 @@ all: wasm
 help:
 	@echo 'Targets:'
 	@echo '  wasm         Build googlesql.wasm + googlesql.go inside $(IMAGE)'
+	@echo '  wasm-host    Same pipeline on the host (wasmify, bazel, buf on PATH)'
 	@echo '  wasm-clean   Drop generated artefacts; keep wasmify.json + submodule'
 	@echo '  image-pull   docker pull $(IMAGE)'
 	@echo ''
